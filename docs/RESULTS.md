@@ -181,8 +181,9 @@ are the record. The honest gradient:
   (109 LUT, 6.0%).
 
 Stated honestly: on the structured-reduction kernels (mac8, matmul) the raw LLM
-**over-parallelizes and now wins nothing** under honest scoring, while the precise recipe
-applies the one unblocking pragma — a decisive gap. On a kernel the safe recipes can't crack
+**over-parallelizes, and under honest scoring its candidate was rejected in both arms
+measured (n=1 each)** and the baseline kept, while the precise recipe applies the one
+unblocking pragma. On a kernel the safe recipes can't crack
 (gemm) both are null. On atax the two are comparable. The recipe-before-LLM default captures
 the best of both.
 
@@ -325,8 +326,8 @@ design that meets the target. It is no longer a no-win kernel.
 > **Pre-fix record.** The LUT 13194 / interval-128 LLM blow-up below was produced under the
 > **old greedy lexicographic score** (II→latency dominating, area last) — it is the *motivation*
 > for the scoring overhaul, not current behavior. Under the current interval_max +
-> `satisfice_then_area` scoring the raw LLM wins nothing on mac8 (see the canonical table's
-> mac8_001 raw-LLM row). Kept here as the diagnostic story.
+> `satisfice_then_area` scoring the raw LLM arm's candidate was rejected on mac8 and the
+> baseline kept (see the canonical table's mac8_001 raw-LLM row; n=1). Kept here as the diagnostic story.
 
 The motivation for shipping a deterministic recipe library alongside the LLM: a
 local model is fluent but **imprecise about *how hard to push*** — it over-applies

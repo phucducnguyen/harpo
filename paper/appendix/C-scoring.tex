@@ -248,7 +248,9 @@ bicg\_001 & 162 (auto-derived)  & 60   & 3596 & 8929 & 35.2726 \\
 
 Table~\ref{tab:recipe-vs-llm} is the head-to-head, recipe vs.\ raw LLM under the
 corrected scoring (the four re-baselined LLM arms). On structured-reduction kernels the
-raw LLM over-parallelizes and, under the corrected scoring, \textbf{wins nothing}; the
+raw LLM over-parallelizes and, under the corrected scoring, its candidate was
+\textbf{rejected in each of the two arms measured} (\texttt{mac8\_001},
+\texttt{matmul\_001}; $n=1$ per arm) and the baseline kept, while the
 precise recipe applies the single unblocking pragma. On kernels the safe recipes cannot
 crack both are null; only on \texttt{atax\_001} are the two arms comparable, and
 there we report \emph{no ordering}. The two arm winners differ by 5 FF out of 5591

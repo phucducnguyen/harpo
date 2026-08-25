@@ -89,8 +89,11 @@ anything. If a pass is lost, `n` for that cell drops and the loss is stated in t
   history, so one divergent token changes every later call.
 - Banned without an adjacent literal count: repeatedly · consistently · always · never ·
   stable · robust · reliably · in general. Every claim carries "in 5 runs" and the dates.
-- **"wins nothing" is deleted everywhere.** It is an existential claim; no sample size
-  supports it.
+- **"wins nothing" is banned.** It is an existential claim; no sample size supports it.
+  Removed from the repo 2026-08-24 (`README.md`, `docs/PAPER.md`, `docs/RESULTS.md` x2,
+  `paper/appendix/C-scoring.tex`), replaced by "the candidate was rejected and the baseline
+  kept, n=1 per arm". ⚠️ It still stands in the **deposited v1 PDF** — that is an erratum
+  item, not a silent edit; see "Deposit handling" below.
 
 ## The previously published run is not a sixth sample
 

@@ -104,7 +104,8 @@ python3 -m harpo pipeline tasks/vadd_buggy_001 --repair-provider ollama
 `tasks/vadd_buggy_001/mock_patch.json` encodes the exact fix. Left at the
 default, the repair phase replays that fixture at **0 tokens without contacting
 the LLM**, reproducing every repair number below *except* the token counts.
-Pass `--repair-provider ollama` (as above) to reproduce the LLM result.
+Pass `--repair-provider ollama` to `pipeline` (as above) to reproduce the LLM result;
+the standalone `repair` subcommand takes `--provider ollama` instead.
 The LLM endpoint must be reachable: export `HARPO_OLLAMA_URL` first, or the
 provider degrades silently and the run reports "no provider produced a patch".
 
@@ -194,9 +195,12 @@ Highlights (full numbers in the table; the recipe-vs-LLM area lesson in
 - **9 kernels** — 5 hand-built + 3 PolyBench ports + the real-artifact LNS MAC
   case study — plus repair fixtures (`vadd_buggy_001`, …).
 - Under `satisfice_then_area`, the deterministic **recipe** provider meets the
-  throughput target at **0 LLM tokens** and decisively beats the raw LLM on
-  the over-parallelizing kernels (`mac8_001` `interval_max 1024→256`,
-  `matmul_001` `256→44`).
+  throughput target at **0 LLM tokens** on the over-parallelizing kernels
+  (`mac8_001` `interval_max 1024→256`, `matmul_001` `256→44`), where the raw-LLM
+  arm's candidate was rejected and the baseline kept. ⚠️ **n=1 per arm** — see
+  [docs/ablations/SWEEP-PROTOCOL.md](docs/ablations/SWEEP-PROTOCOL.md) for why a
+  repeat run contradicted the `mac8_001` record and what is owed before this
+  comparison carries a sample size.
 - Where no target is given (`atax_001`, `bicg_001`, `lns_mac_001`), the probe
   supplies the ceiling at 0 tokens before the loop runs.
 - **140 unit tests green:** `python3 -m unittest discover -s tests`.

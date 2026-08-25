@@ -363,7 +363,9 @@ arms):
 | atax_001 | interval 64 / LUT 3907 / ADP 22.0 | interval 81 / LUT 3994 / ADP 28.0 | **no ordering** (withdrawn — 5 FF / 0.46% apart, far inside the estimate error) |
 
 On structured-reduction kernels the raw LLM over-parallelizes and, under the corrected
-scoring, **wins nothing**; the precise recipe applies the single unblocking pragma. On
+scoring, its candidate was **rejected in each of the two arms measured** (`mac8_001`,
+`matmul_001`; n=1 per arm) and the baseline kept; the precise recipe applies the single
+unblocking pragma. On
 kernels the safe recipes can't crack both are null; elsewhere they are comparable. The
 `recipe`-before-`ollama` default is what captures the best of both. **Still pending:**
 LLM-arm re-baselines for the remaining hand-built kernels; more PolyBench ports.
