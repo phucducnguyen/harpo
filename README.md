@@ -201,8 +201,9 @@ python3 scripts/pareto_view.py      # optional -> PARETO.md
 Highlights (full numbers in the table; the recipe-vs-LLM area lesson in
 [docs/RESULTS.md](docs/RESULTS.md)):
 
-- **9 kernels** — 5 hand-built + 3 PolyBench ports + the real-artifact LNS MAC
-  case study — plus repair fixtures (`vadd_buggy_001`, …).
+- **8 ablation kernels** (the rows of the table) — 5 hand-built + 3 PolyBench ports.
+  The real-artifact LNS MAC case study and the repair fixtures (`vadd_buggy_001`, …)
+  are separate tasks in `tasks/` and are not in the table.
 - Under `satisfice_then_area`, the deterministic **recipe** provider meets the
   throughput target at **0 LLM tokens** on the over-parallelizing kernels
   (`mac8_001` `interval_max 1024→256`, `matmul_001` `256→44`), where the raw-LLM
