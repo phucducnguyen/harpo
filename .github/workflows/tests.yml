@@ -1,0 +1,39 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          allow-prereleases: true
+      - name: Check g++
+        run: g++ --version
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests
+      - name: Parser self-test
+        run: python3 scripts/selftest.py
+      - name: csim passes on the good kernel
+        run: python3 -m harpo run tasks/vadd_001 --stage csim
+      - name: csim fails on the buggy kernel
+        run: |
+          set +e
+          python3 -m harpo run tasks/vadd_buggy_001 --stage csim
+          rc=$?
+          if [ "$rc" -ne 1 ]; then
+            echo "expected exit 1 from vadd_buggy_001, got $rc"
+            exit 1
+          fi
+      - name: Mock repair (no Vitis, no LLM)
+        run: python3 -m harpo repair tasks/vadd_buggy_001 --provider mock

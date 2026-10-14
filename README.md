@@ -2,7 +2,7 @@
 
 **A budget-aware LLM agent for HLS that repairs C/C++ kernels to correctness, then optimizes QoR — and never trusts a patch it hasn't re-verified.**
 
-![tests](https://img.shields.io/badge/tests-140_passing-brightgreen)
+[![tests](https://github.com/phucducnguyen/harpo/actions/workflows/tests.yml/badge.svg)](https://github.com/phucducnguyen/harpo/actions/workflows/tests.yml)
 ![deps](https://img.shields.io/badge/dependencies-stdlib_only-blue)
 ![llm](https://img.shields.io/badge/LLM-local_Ollama_·_%240_API-orange)
 ![license](https://img.shields.io/badge/license-MIT-lightgrey)
