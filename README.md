@@ -86,11 +86,20 @@ Regenerate them with [`silicon/run_baseline_impl.tcl`](silicon/) (25,853) and
 
 ## Quick start
 
+Prerequisites: Python 3.12 or 3.14 (the versions the test suite is run on;
+standard library only, nothing to `pip install`) and `g++` for C-simulation.
+Vitis HLS is needed only for the `csynth` steps further down; an LLM endpoint
+only for the `ollama` provider.
+
 ```bash
 # csim works WITHOUT Vitis (g++ only) — repair + the correctness spine:
 python3 scripts/selftest.py                                  # offline parser checks
 python3 -m harpo run    tasks/vadd_001       --stage csim    # -> pass
-python3 -m harpo run    tasks/vadd_buggy_001 --stage csim    # -> functional_fail
+python3 -m harpo run    tasks/vadd_buggy_001 --stage csim    # -> functional_fail (exit 1)
+# End-to-end demo, no Vitis and no LLM: replays the committed fix fixture
+# and prints "REPAIRED in 2 step(s)" first (exit 0):
+python3 -m harpo repair tasks/vadd_buggy_001 --provider mock
+# Same repair with a real model (needs a local Ollama endpoint, see below):
 python3 -m harpo repair tasks/vadd_buggy_001 --provider ollama
 
 # csynth + the optimize/pipeline loops need Vitis HLS on PATH:
