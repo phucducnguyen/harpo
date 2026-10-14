@@ -105,7 +105,7 @@ observed range. That handling doubles as the erratum documentation.
 ## Environment, captured at freeze time
 
 ```
-host          atlas (Vitis HLS 2025.2, part xc7z020clg400-1, 10 ns clock)
+host          a Linux workstation (Vitis HLS 2025.2, part xc7z020clg400-1, 10 ns clock)
 model         qwen3.6:35b-a3b-q4_K_M
 digest        sha256:07d35212591fc27746f0a317c975a6d68754fb38e9053d82e25f06057af28522
 size on disk  23,938,333,577 B      resident 27,141,657,728 B (fully in VRAM)
