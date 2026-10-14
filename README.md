@@ -277,7 +277,8 @@ in **[docs/TRACK-A-COVERAGE.md](docs/TRACK-A-COVERAGE.md)**.
 ## Paper
 
 The preprint source lives in [`paper/`](paper/) (IEEE two-column; build
-instructions in [paper/README.md](paper/README.md)).
+instructions in [paper/README.md](paper/README.md)). This is preprint v2; to cite
+the software, use [CITATION.cff](CITATION.cff) (GitHub's "Cite this repository").
 
 Quantitative claims trace to three places, not one — the split is stated in the
 paper itself and repeated here so this page does not promise more than the

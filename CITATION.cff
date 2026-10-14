@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "HARPO"
+abstract: "A budget-aware LLM agent for HLS that repairs C/C++ kernels to correctness, then optimizes QoR, and re-verifies every patch."
+authors:
+  - given-names: "Phuc Duc"
+    family-names: "Nguyen"
+    alias: "Patrick"
+    orcid: "https://orcid.org/0009-0000-6536-214X"
+license: MIT
+repository-code: "https://github.com/phucducnguyen/harpo"
