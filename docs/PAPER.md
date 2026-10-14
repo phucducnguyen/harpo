@@ -1,3 +1,9 @@
+> **Status: pre-v2 working draft, kept for history.** It is superseded by the
+> preprint in [`paper/`](../paper/) and by the canonical results table
+> [`ablations/canonical/TABLE.md`](ablations/canonical/TABLE.md). In particular the
+> ~42x LUT figure below is a withdrawn ratio from the pre-fix scoring and must
+> not be cited.
+
 # HARPO: A Budget-Aware Agent that Repairs then Optimizes HLS C/C++
 
 *FPT'26 AMD FPGA Design Competition — Track A (LLM4HLS) — paper draft*
