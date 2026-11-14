@@ -34,3 +34,13 @@ docs/CHECKPOINT.md
 docs/REGISTRATION.md
 paper/claims.yaml
 paper/scripts/
+
+# Local tool logs and derived state; never committed (a checkout or reset must
+# not rewind them).
+.overwatch/
+
+# Local worktrees
+.worktrees/
+
+# Local tooling map
+map.yaml
