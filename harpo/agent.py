@@ -371,26 +371,6 @@ def run_optimize(task: TaskContext, providers: list, *, csim_backend: str = "gpp
     budget = budget or BudgetManager(task.budget)
     events: list[dict] = []
 
-    # --- derive a throughput_target when the spec omits one ---------------
-    # satisfice_then_area / pareto_report rank by "meet an interval_max ceiling,
-    # then minimize area" — useless without a target. When the spec leaves one
-    # unset, derive a defensible ceiling with the recipe-only probe (ZERO LLM
-    # tokens) BEFORE the working CandidateManager is built, so the candidates
-    # below inherit the derived target. The probe runs on the SAME shared budget
-    # (its tool calls are honestly accounted) and does an EXTRA baseline synth —
-    # acceptable, and only on no-target tasks (it is skipped when a target is
-    # already set). It never raises.
-    if task.throughput_target is None and task.objective in (
-        "satisfice_then_area", "pareto_report"
-    ):
-        from .probe import derive_throughput_target
-        target, probe_log = derive_throughput_target(
-            task, budget=budget, csim_backend=csim_backend,
-            synth_backend=synth_backend, events=events)
-        task = dataclasses.replace(task, throughput_target=target)
-        _event(events, f"probe-derived throughput_target={target}",
-               event="probe", target=target, probe_log=probe_log)
-
     cm = CandidateManager(task)
     cand = cm.create_initial()
     if seed_src_dir is not None:
@@ -406,6 +386,10 @@ def run_optimize(task: TaskContext, providers: list, *, csim_backend: str = "gpp
     tokens_total = {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
 
     # --- baseline correctness: must pass csim to be worth optimizing ---
+    if not budget.can("csim"):
+        _event(events, "no non-reserved csim for baseline", event="stop")
+        return _optimize_result(task, candidates, events, tokens_total, budget,
+                                baseline=None, steps=0)
     parsed = _run_csim(cm, cand, task, budget, csim_backend)
     score(cand)
     _event(events, f"{cand.candidate_id}: baseline csim {parsed['status']}",
@@ -431,12 +415,35 @@ def run_optimize(task: TaskContext, providers: list, *, csim_backend: str = "gpp
         return _optimize_result(task, candidates, events, tokens_total, budget,
                                 baseline=baseline_metrics, steps=0)
 
+    # Derive the target from this exact verified source, including repair
+    # overlays. Never borrow evidence from another run or spend the baseline
+    # calls twice. Leave a complete verification pair for a viable next step.
+    if (task.throughput_target is None and cand.csynth_pass
+            and task.objective in ("satisfice_then_area", "pareto_report")):
+        from .probe import derive_throughput_target
+        keep = int(bool(providers) and max_steps > 0 and patience > 0
+                   and budget.can("llm_calls"))
+        pairs = min(budget.remaining("csim"), budget.remaining("csynth"))
+        cap = max(0, min(4, pairs - keep))
+        target, probe_log = derive_throughput_target(
+            task, budget=budget, csim_backend=csim_backend, max_synth=cap,
+            synth_backend=synth_backend, events=events, _verified=(cm, cand, cur_cs))
+        task = dataclasses.replace(task, throughput_target=target)
+        cm = CandidateManager(task)
+        cand.throughput_target = target
+        score(cand)
+        _event(events, f"probe-derived throughput_target={target}",
+               event="probe", target=target, probe_log=probe_log)
+
     best_cand = cand
     no_improve = 0
     step = 0
     tried: list[str] = []   # optimizations that did NOT improve — feed back so
     #                         the patcher diversifies instead of repeating itself
     while step < max_steps and no_improve < patience:
+        if not (budget.can("csim") and budget.can("csynth")):
+            _event(events, "stop before patch: no verification pair", event="stop")
+            break
         step += 1
 
         allowed, reason = budget.policy_allows("llm_calls", csim_pass=True,

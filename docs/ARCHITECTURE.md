@@ -72,7 +72,7 @@ Drives **PPA** on an already-correct design, **never breaking correctness**:
    baseline: policy_allows("csynth", csim_pass=True) ──> run_csynth ──> baseline_metrics
         │
         ▼  ★ TARGET PROBE (only when the task gives no throughput_target):
-   derive_throughput_target(task)             # probe.py — recipe-only, 0 tokens
+   derive_throughput_target(task, _verified=...)  # reuse this baseline
         │   capped ≤4 single-pragma synths, full-unroll EXCLUDED, fresh forks
         │   target = lowest interval_max within 2× baseline area, else baseline iv
         ▼  loop while step < max_steps and no_improve < patience:
@@ -210,3 +210,27 @@ To add one (e.g. a remote model, a static-analysis fixer, a DSE engine): impleme
 `propose` + `last_usage`, register a name in `cli._build_providers`, and place it in
 the `--provider` order. No change to the loop, the budget, or the score is needed —
 the agent talks only to the protocol.
+
+
+## Baseline verification and probe cost · 16 December 2026
+
+The optimizer runs baseline simulation and synthesis once, after applying
+any repair overlay. For an objective requiring a missing target, the probe
+uses this same candidate and report within this call only. A candidate
+with no usable baseline interval cannot set a target, so no speculative
+syntheses are needed in that case. Direct calls to the standalone probe
+still create and verify their own baseline. Each changed candidate must
+pass its own simulation before synthesis. Final verification remains separate.
+
+The probe takes up to four exploration pairs after reserving the configured
+final calls and one further simulation/synthesis pair when a provider can
+still propose an optimization. With three calls of each kind and one final
+reserve, this leaves a baseline and one optimization, with no probe forks.
+When no pair remains, the optimizer stops before requesting a proposal.
+The probe event records reuse and the effective cap. Older published traces
+retain their original call counts.
+
+Run `python3 -m unittest tests.test_probe` for the budgets and repaired-source
+checks. They use real host C++ simulation and supplied synthesis reports.
+They establish call accounting and selection behavior only. FPGA area and
+timing still require Vitis.

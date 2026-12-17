@@ -65,6 +65,15 @@ def _metrics(interval_max, lut, ff=0):
 class SelectTargetUnitTest(unittest.TestCase):
     """Exhaustive unit tests for the pure selector."""
 
+    def test_invalid_measures_cannot_buy_a_target(self):
+        base = _metrics(1024, lut=300)
+        row = dict(interval_max=32, area_score=0.001, csim_pass=True, csynth_pass=True)
+        for value in (float("nan"), float("inf"), -1):
+            self.assertIsNone(select_target(_metrics(value, lut=300), []))
+            for key in ("interval_max", "area_score"):
+                self.assertEqual(select_target(base, [dict(row, **{key: value})]), 1024)
+        self.assertEqual(select_target(base, [dict(row, interval_max=0)]), 1024)
+
     def test_baseline_only_returns_baseline_interval(self):
         base = _metrics(1024, lut=300)
         self.assertEqual(select_target(base, []), 1024.0)
@@ -220,6 +229,69 @@ class DeriveTargetHermeticTest(unittest.TestCase):
         # (d) honest budget accounting: >=2 csynth (baseline + >=1 candidate).
         self.assertGreaterEqual(budget.spent.get("csynth", 0), 2)
         self.assertGreaterEqual(budget.spent.get("csim", 0), 2)
+
+    def test_optimizer_probes_the_repaired_source_once(self):
+        seed = Path(self._tmp) / "repaired"
+        seed.mkdir()
+        source = (TASK_DIR / "src/mac8.cpp").read_text()
+        (seed / "mac8.cpp").write_text("// repaired overlay\n" + source)
+        budget = BudgetManager({"limits": {"csim": 3, "csynth": 3},
+                                "reserve": {"final_csim": 1, "final_csynth": 1}})
+        result = agent.run_optimize(self.task, [], budget=budget, seed_src_dir=seed,
+                                    max_steps=0)
+        log, = [e["probe_log"] for e in result["events"] if e["event"] == "probe"]
+        self.assertTrue(log["reused_baseline"])
+        self.assertEqual(log["target"], 256)
+        self.assertEqual(result["baseline_metrics"]["interval_max"], 1024)
+        self.assertEqual(result["candidates"][0]["throughput_target"], 256)
+        self.assertEqual(budget.spent, {"csim": 2, "csynth": 2})
+        child = store.candidate_dir(self.task.task_id, "probe_0") / "src/mac8.cpp"
+        self.assertIn("repaired overlay", child.read_text())
+
+    def test_probe_leaves_the_last_pair_for_optimization(self):
+        from harpo.recipes import RecipeProvider
+        budget = BudgetManager({"limits": {"csim": 3, "csynth": 3},
+                                "reserve": {"final_csim": 1, "final_csynth": 1}})
+        result = agent.run_optimize(self.task, [RecipeProvider()], budget=budget,
+                                    max_steps=1)
+        log, = [e["probe_log"] for e in result["events"] if e["event"] == "probe"]
+        self.assertEqual(log["tried"], [])
+        self.assertEqual(log["target"], 1024)
+        self.assertEqual(len(result["candidates"]), 2)
+        self.assertEqual(result["candidates"][1]["throughput_target"], 1024)
+        self.assertTrue(result["candidates"][1]["csynth_pass"])
+        self.assertEqual(budget.spent["csynth"], 2)
+        self.assertEqual(budget.spent["csim"], 2)
+
+    def test_missing_baseline_interval_does_not_spend_on_probes(self):
+        from unittest.mock import patch
+
+        def missing(cm, cand, task, budget, backend, events):
+            budget.spend("csynth")
+            cand.csynth_pass = True
+            cand.csynth_metrics = _metrics(None, lut=300)
+            return {"status": "pass", "pass": True, "metrics": cand.csynth_metrics}
+
+        budget = BudgetManager(self.task.budget)
+        with patch.object(agent, "_run_csynth", missing):
+            target, log = derive_throughput_target(self.task, budget=budget)
+        self.assertIsNone(target)
+        self.assertEqual(log["tried"], [])
+        self.assertEqual(budget.spent, {"csim": 1, "csynth": 1})
+
+    def test_no_budget_does_not_touch_the_final_reserve(self):
+        budget = BudgetManager({"limits": {"csim": 1}, "reserve": {"final_csim": 1}})
+        result = agent.run_optimize(self.task, [], budget=budget)
+        self.assertEqual(budget.spent, {})
+        self.assertEqual(result["steps"], 0)
+        self.assertIsNone(result["baseline_metrics"])
+
+    def test_no_provider_charge_when_verification_is_unaffordable(self):
+        from harpo.recipes import RecipeProvider
+        budget = BudgetManager({"limits": {"csynth": 1}})
+        result = agent.run_optimize(self.task, [RecipeProvider()], budget=budget)
+        self.assertEqual(budget.spent, {"csim": 1, "csynth": 1})
+        self.assertEqual(result["steps"], 0)
 
     def test_probe_never_raises_on_full_failure(self):
         # A blown-up probe must degrade to (baseline_or_None, log), never raise.

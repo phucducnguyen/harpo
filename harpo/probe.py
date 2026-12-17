@@ -16,7 +16,7 @@ than degrade to speed-first. This module does that with the recipe library only:
     or None when even the baseline interval is unknown.
 
 The selector (:func:`select_target`) is a PURE function — the testable core.
-:func:`derive_throughput_target` runs the capped probe over a fresh
+:func:`derive_throughput_target` runs the capped probe over a fresh or current
 ``CandidateManager`` and the shared budget, reusing ``agent._run_csim`` /
 ``agent._run_csynth`` so behavior matches the optimize loop exactly. It NEVER
 raises on a probe failure: a broken probe simply yields the baseline interval
@@ -24,6 +24,8 @@ raises on a probe failure: a broken probe simply yields the baseline interval
 """
 
 from __future__ import annotations
+
+import math
 
 from .area import area_score
 from .candidate import CandidateManager, score
@@ -37,7 +39,7 @@ def _num(value) -> float | None:
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        return float(value)
+        return float(value) if math.isfinite(value) and value >= 0 else None
     return None
 
 
@@ -61,7 +63,7 @@ def select_target(
     """
     baseline = baseline_metrics or {}
     base_iv = _num(baseline.get("interval_max"))
-    if base_iv is None:
+    if not base_iv:
         # Baseline interval unknown -> the probe can't help; caller falls back.
         return None
 
@@ -75,7 +77,7 @@ def select_target(
             if not (r.get("csim_pass") and r.get("csynth_pass")):
                 continue
             iv = _num(r.get("interval_max"))
-            if iv is None:
+            if not iv:
                 continue
             # Area cap. ⚠️ An unknown candidate area is REFUSED, not admitted:
             # skipping the cap when area_score is missing let an unmeasured
@@ -124,16 +126,18 @@ def derive_throughput_target(
     max_synth: int = 4,
     area_cap: float = 2.0,
     events: list | None = None,
+    _verified: tuple | None = None,
 ) -> tuple[float | None, dict]:
     """Run the capped recipe-only probe; return ``(target, probe_log)``.
 
     Spends csim/csynth via the shared ``budget`` (respects
     ``budget.can``/``budget.policy_allows``); stops at ``max_synth`` APPLIED
-    candidates OR budget exhaustion. Builds candidates on a FRESH
+    candidates OR budget exhaustion. Standalone calls create a fresh
     ``CandidateManager(task)``: ``baseline = cm.create_initial()``; each probe
     candidate = ``cm.fork(baseline, f"probe_{i}")`` with ONE recipe proposal's
     ``whole_file`` applied via ``apply_patch`` (the same path run_optimize uses).
 
+    The optimizer passes its live verified baseline in ``_verified``.
     Uses ``RecipeProvider`` ONLY — 0 LLM tokens. Never raises on a probe
     failure: returns ``(baseline_interval_or_None, log)``.
     """
@@ -155,37 +159,50 @@ def derive_throughput_target(
     }
 
     try:
-        cm = CandidateManager(task)
-        baseline = cm.create_initial()
+        if events is None:
+            events = []
+        log["reused_baseline"] = _verified is not None
+        if _verified is not None:
+            cm, baseline, base_cs = _verified
+        else:
+            cm = CandidateManager(task)
+            baseline = cm.create_initial()
 
-        # --- baseline correctness: must pass csim to mean anything ---
-        if not budget.can("csim"):
-            log["note"] = "no csim budget for probe baseline"
-            return (None, log)
-        parsed = agent._run_csim(cm, baseline, task, budget, csim_backend)
-        score(baseline)
-        if not baseline.csim_pass:
-            log["note"] = "probe baseline csim did not pass"
-            return (None, log)
+            # --- baseline correctness: must pass csim to mean anything ---
+            if not budget.can("csim"):
+                log["note"] = "no csim budget for probe baseline"
+                return (None, log)
+            agent._run_csim(cm, baseline, task, budget, csim_backend)
+            score(baseline)
+            if not baseline.csim_pass:
+                log["note"] = "probe baseline csim did not pass"
+                return (None, log)
 
-        # --- baseline synthesis (the probe owns its own baseline) ---
-        allowed, reason = budget.policy_allows(
-            "csynth", csim_pass=True, regressed=False, repeated=False)
-        if not allowed:
-            log["note"] = f"cannot synthesize probe baseline: {reason}"
-            return (None, log)
-        base_cs = agent._run_csynth(
-            cm, baseline, task, budget, synth_backend, events or [])
-        score(baseline)
+            # --- baseline synthesis (the probe owns its own baseline) ---
+            allowed, reason = budget.policy_allows(
+                "csynth", csim_pass=True, regressed=False, repeated=False)
+            if not allowed:
+                log["note"] = f"cannot synthesize probe baseline: {reason}"
+                return (None, log)
+            base_cs = agent._run_csynth(
+                cm, baseline, task, budget, synth_backend, events)
+            score(baseline)
         baseline_metrics = baseline.csynth_metrics
         if base_cs.get("status") == "tool_unavailable":
             log["note"] = "synth tool unavailable — probe cannot derive a target"
             return (None, log)
 
+        if not baseline.csim_pass or not baseline.csynth_pass:
+            log["note"] = "probe requires a verified baseline"
+            return (None, log)
         base_iv = _num((baseline_metrics or {}).get("interval_max"))
         base_area = _num(area_score(baseline_metrics)) if baseline_metrics else None
         log["baseline_interval_max"] = base_iv
         log["baseline_area_score"] = base_area
+
+        if not base_iv:
+            log["note"] = "missing baseline interval, no usable target"
+            return (None, log)
 
         # --- capped single-pragma probe: RecipeProvider, recipe-only ---
         provider = RecipeProvider()
@@ -239,7 +256,7 @@ def derive_throughput_target(
             ar_score = None
             if csim_ok and budget.can("csynth"):
                 child_cs = agent._run_csynth(
-                    cm, child, task, budget, synth_backend, events or [])
+                    cm, child, task, budget, synth_backend, events)
                 csynth_ok = bool(child.csynth_pass)
                 m = child.csynth_metrics or {}
                 iv = _num(m.get("interval_max"))
