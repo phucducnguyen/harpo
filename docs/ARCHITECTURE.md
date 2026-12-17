@@ -234,3 +234,13 @@ Run `python3 -m unittest tests.test_probe` for the budgets and repaired-source
 checks. They use real host C++ simulation and supplied synthesis reports.
 They establish call accounting and selection behavior only. FPGA area and
 timing still require Vitis.
+
+A local comparison on 16 December 2026 used the mac8_001 setup from
+`DeriveTargetHermeticTest` with the target removed, no providers and
+`max_steps=0` to isolate the probe. Both revisions selected 256 from the
+same canned synthesis function. The ordinary budget used six C simulations
+and six synthesis calls at `d9fa187`, versus five of each at `b01636d`.
+With three calls of each kind and one reserved, the earlier version ran
+three simulations and two syntheses, leaving no synthesis for the optimizer
+baseline. The new version ran two of each and retained a verified baseline.
+These counts describe the test fixture. No Vitis runs were performed.
